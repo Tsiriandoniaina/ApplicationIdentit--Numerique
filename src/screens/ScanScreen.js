@@ -12,16 +12,11 @@ export default function ScanScreen({ navigation }) {
   if (Platform.OS === 'web') {
     return <WebScanScreen navigation={navigation} />;
   }
-  // require() est évalué à l'appel du module : sur Web, ce fichier n'est
-  // jamais atteint grâce à l'early return ci-dessus. Sur natif, le module
-  // est chargé uniquement quand on en a besoin.
-  const { BarCodeScanner } = require('expo-barcode-scanner');
-  return <NativeScanScreen navigation={navigation} Component={BarCodeScanner} />;
+  return <NativeScanScreen navigation={navigation} />;
 }
 
 function WebScanScreen({ navigation }) {
   const [value, setValue] = useState('');
-  if (typeof console !== 'undefined') console.log('[ScanScreen] WebScanScreen mounted');
   return (
     <View style={[styles.center, { backgroundColor: '#fff3cd' }]}>
       <Text style={styles.title}>Scanner indisponible sur Web</Text>
@@ -40,7 +35,9 @@ function WebScanScreen({ navigation }) {
         />
         <Pressable
           style={[styles.btn, !value.trim() && { opacity: 0.5 }]}
-          onPress={() => value.trim() && navigation.replace('Edit', { scanned: value.trim() })}
+          onPress={() =>
+            value.trim() && navigation.replace('Edit', { scanned: value.trim() })
+          }
           disabled={!value.trim()}
         >
           <Text style={styles.btnText}>Utiliser ce code</Text>
@@ -53,22 +50,64 @@ function WebScanScreen({ navigation }) {
   );
 }
 
-function NativeScanScreen({ navigation, Component }) {
-  const [permission, setPermission] = useState(null);
+function NativeScanScreen({ navigation }) {
+  const [Camera, setCamera] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    // require dynamique pour que le bundle Web n'inclue pas expo-camera
+    // (le module natif n'a pas d'impl Web stable).
+    require('expo-camera').then((mod) => {
+      if (mounted) setCamera(mod);
+    }).catch(() => {
+      // fallback synchrone si jamais
+      try {
+        const mod = require('expo-camera');
+        if (mounted) setCamera(mod);
+      } catch (e) {
+        if (mounted) setCamera({ __error: e });
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  if (!Camera) {
+    return (
+      <View style={styles.center}>
+        <Text>Chargement de la caméra…</Text>
+      </View>
+    );
+  }
+
+  if (Camera.__error) {
+    return (
+      <View style={styles.center}>
+        <Text style={styles.denied}>
+          Caméra indisponible : {String(Camera.__error?.message ?? Camera.__error)}
+        </Text>
+        <Pressable onPress={() => navigation.goBack()} style={styles.cancel}>
+          <Text style={styles.cancelText}>Retour</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  return <NativeCameraView navigation={navigation} Camera={Camera} />;
+}
+
+function NativeCameraView({ navigation, Camera }) {
+  const [permission, requestPermission] = Camera.useCameraPermissions();
   const [scanned, setScanned] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const { status } = await Component.requestPermissionsAsync();
-      if (!cancelled) setPermission(status === 'granted');
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [Component]);
+    if (permission && !permission.granted && permission.canAskAgain) {
+      requestPermission();
+    }
+  }, [permission, requestPermission]);
 
-  if (permission === null) {
+  if (!permission) {
     return (
       <View style={styles.center}>
         <Text>Demande d'accès à la caméra…</Text>
@@ -76,7 +115,7 @@ function NativeScanScreen({ navigation, Component }) {
     );
   }
 
-  if (!permission) {
+  if (!permission.granted) {
     return (
       <View style={styles.center}>
         <Text style={styles.denied}>
@@ -91,14 +130,30 @@ function NativeScanScreen({ navigation, Component }) {
 
   return (
     <View style={styles.cameraContainer}>
-      <Component
+      <Camera.CameraView
         style={StyleSheet.absoluteFillObject}
-        onBarCodeScanned={
+        facing="back"
+        barcodeScannerSettings={{
+          barcodeTypes: [
+            'qr',
+            'ean13',
+            'ean8',
+            'code128',
+            'code39',
+            'upc_a',
+            'upc_e',
+            'pdf417',
+            'aztec',
+            'datamatrix',
+          ],
+        }}
+        onBarcodeScanned={
           scanned
             ? undefined
-            : ({ data }) => {
+            : (event) => {
                 setScanned(true);
-                navigation.replace('Edit', { scanned: data });
+                const data = event?.data ?? event?.nativeEvent?.data;
+                if (data) navigation.replace('Edit', { scanned: String(data) });
               }
         }
       />

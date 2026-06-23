@@ -1,0 +1,108 @@
+ 📋 Rapport — IdentificationApp (Expo SDK 54)
+
+    🔍 Erreurs trouvées et corrigées
+
+    Erreur #1 — Plugin inexistant dans app.json (CRITIQUE, bloquant au build)
+    Fichier : app.json
+    Problème : "expo-barcode-scanner" était listé dans plugins mais n'est pas installé dans package.json (et ce module est déprécié depuis SDK 51).
+    Symptôme au build natif : expo prebuild aurait échoué avec Unable to resolve plugin "expo-barcode-scanner".
+    Fix : Remplacé par le plugin expo-camera (avec cameraPermission).
+
+    Erreur #2 — Module natif inexistant utilisé dans ScanScreen.js (CRITIQUE)
+    Fichier : src/screens/ScanScreen.js
+    Problème : require('expo-barcode-scanner') — ce module n'existe plus en SDK 54. La nouvelle API est CameraView d'expo-camera (déjà installé) avec
+    la prop onBarcodeScanned et barcodeScannerSettings.
+    Symptôme : Crash à l'ouverture de l'onglet Scanner sur natif (undefined.BarCodeScanner).
+    Fix : Réécrit ScanScreen pour utiliser Camera.CameraView + useCameraPermissions, avec import dynamique de expo-camera pour ne pas alourdir le
+    bundle Web.
+
+    Erreur #3 — .default inexistant dans AuthGate.js (CRITIQUE)
+    Fichier : src/auth/AuthGate.js
+    Problème : require('expo-local-authentication').default — ce module n'a pas de default export (seulement des exports nommés : hasHardwareAsync,
+    isEnrolledAsync, etc.).
+    Symptôme : Crash immédiat au démarrage sur Android/iOS avec Cannot read properties of undefined (reading 'hasHardwareAsync'). Toute l'app aurait
+    été bloquée derrière l'écran noir du AuthGate.
+    Fix : Retiré .default aux deux endroits (useEffect et authenticate).
+
+    Erreur #4 — API dépréciée dans EditScreen.js (avertissement)
+    Fichier : src/screens/EditScreen.js
+    Problème : mediaTypes: ImagePicker.MediaTypeOptions.Images — l'enum MediaTypeOptions est marqué `@deprecated` dans expo-image-picker 17.x.
+    Fix : Remplacé par mediaTypes: ['images'] (nouvelle API).
+
+    Erreur #5 — Permissions Android dupliquées (mineur)
+    Fichier : android/app/src/main/AndroidManifest.xml
+    Problème : Les permissions étaient déclarées à la fois dans app.json ET dans le manifeste Android généré. Avec le plugin expo-camera ajouté,
+    prebuild régénère proprement.
+    Fix : Aucun changement nécessaire — npx expo prebuild --platform android harmonisera les permissions.
+
+    ✅ Validation après corrections
+
+
+    ┌────────────────────────────────────┬────────────────────────────────────┐
+    │ Vérification                       │ Résultat                           │
+    ├────────────────────────────────────┼────────────────────────────────────┤
+    │ node --check sur tous les .js      │ ✅ 18/18 OK                        │
+    ├────────────────────────────────────┼────────────────────────────────────┤
+    │ npx expo export --platform android │ ✅ Bundle 3.75 MB généré           │
+    ├────────────────────────────────────┼────────────────────────────────────┤
+    │ npx expo export --platform web     │ ✅ Bundle 1.7 MB généré            │
+    ├────────────────────────────────────┼────────────────────────────────────┤
+    │ Résolution de modules              │ ✅ Aucune erreur Unable to resolve │
+    └────────────────────────────────────┴────────────────────────────────────┘
+
+    📦 Comment déployer en APK
+
+    Prérequis
+     - JDK 17 (sudo apt install openjdk-17-jdk sous Linux)
+     - Android SDK avec platform 35 (via Android Studio → SDK Manager)
+     - Variable ANDROID_HOME (ou local.properties à la racine d'android/)
+
+    Option A — APK debug (pour tester rapidement)
+    Le projet Android est déjà pré-généré dans android/. Juste à builder :
+
+     1 cd /home/emmanuel/Téléchargements/IdentificationApp
+     2 npx expo prebuild --platform android --clean   # régénère le natif depuis app.json corrigé
+     3 cd android
+     4 ./gradlew assembleDebug
+    APK produit : android/app/build/outputs/apk/debug/app-debug.apk
+
+    Installer :
+     1 adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+    Option B — APK release signé (à distribuer)
+     1. Générer une keystore (une seule fois) :
+     1 cd android/app
+     2 keytool -genkeypair -v -storetype PKCS12 -keystore identificationapp.keystore \
+     3   -alias identificationapp -keyalg RSA -keysize 2048 -validity 10000
+     2. Éditer android/gradle.properties pour ajouter les credentials (ne pas commit) :
+     1 IDENTAPP_UPLOAD_STORE_FILE=identificationapp.keystore
+     2 IDENTAPP_UPLOAD_KEY_ALIAS=identificationapp
+     3 IDENTAPP_UPLOAD_STORE_PASSWORD=***
+     4 IDENTAPP_UPLOAD_KEY_PASSWORD=***
+     3. Décommenter signingConfigs.release dans android/app/build.gradle pour pointer vers ces variables.
+     4. Build :
+     1 cd android && ./gradlew assembleRelease
+    APK signé : android/app/build/outputs/apk/release/app-release.apk
+
+    Option C — Via EAS Build (cloud, recommandé)
+     1 npm install -g eas-cli
+     2 eas login
+     3 eas build:configure       # crée eas.json
+     4 eas build -p android --profile preview   # APK interne
+     5 # ou
+     6 eas build -p android --profile production # AAB pour Play Store
+
+    Premier lancement sur le téléphone
+     - Activez le mode développeur (7 taps sur "Numéro de build")
+     - Activez le débogage USB
+     - À la première ouverture : l'app demandera l'autorisation caméra + biométrique
+
+    Tous les fichiers corrigés se trouvent dans :
+     - app.json
+     - src/screens/ScanScreen.js
+     - src/screens/EditScreen.js
+
+
+● Comment se passe cette session avec Qwen ? (facultatif)
+
+1: Bien 2: Mauvais 3: Correct 0: Ignorer

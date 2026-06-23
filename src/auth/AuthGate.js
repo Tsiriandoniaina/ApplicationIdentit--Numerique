@@ -14,7 +14,7 @@ export default function AuthGate({ children }) {
         return;
       }
       try {
-        const LocalAuthentication = require('expo-local-authentication').default;
+        const LocalAuthentication = require('expo-local-authentication');
         const hasHardware = await LocalAuthentication.hasHardwareAsync();
         const isEnrolled = await LocalAuthentication.isEnrolledAsync();
         if (!cancelled) {
@@ -35,7 +35,7 @@ export default function AuthGate({ children }) {
   const authenticate = async () => {
     try {
       setError(null);
-      const LocalAuthentication = require('expo-local-authentication').default;
+      const LocalAuthentication = require('expo-local-authentication');
       const result = await LocalAuthentication.authenticateAsync({
         promptMessage: 'Déverrouiller vos identifications',
         cancelLabel: 'Annuler',

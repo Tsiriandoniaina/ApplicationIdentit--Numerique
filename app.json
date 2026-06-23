@@ -19,7 +19,8 @@
         "NSFaceIDUsageDescription": "Permet de déverrouiller l'application avec Face ID.",
         "NSPhotoLibraryUsageDescription": "Permet d'attacher une photo à un identifiant.",
         "NSMicrophoneUsageDescription": "Requis par expo-barcode-scanner, non utilisé par l'app."
-      }
+      },
+      "bundleIdentifier": "com.anonymous.IdentificationApp"
     },
     "android": {
       "adaptiveIcon": {
@@ -28,9 +29,6 @@
       },
       "edgeToEdgeEnabled": true,
       "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.USE_BIOMETRIC",
-        "android.permission.USE_FINGERPRINT",
         "android.permission.CAMERA",
         "android.permission.USE_BIOMETRIC",
         "android.permission.USE_FINGERPRINT"
@@ -42,7 +40,14 @@
     },
     "plugins": [
       "expo-sqlite",
-      "expo-barcode-scanner"
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permet de scanner des codes-barres et QR codes pour remplir un identifiant.",
+          "microphonePermission": "Requis par expo-camera, non utilisé par l'app.",
+          "recordAudioAndroid": false
+        }
+      ]
     ]
   }
 }
